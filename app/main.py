@@ -1,10 +1,14 @@
 from contextlib import asynccontextmanager
+import logging
 from fastapi import FastAPI,Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi import UploadFile,File
-from pydantic import BaseModel
+from fastapi import UploadFile,File,Header
+from fastapi.responses import RedirectResponse,PlainTextResponse
+from fastapi import HTTPException
+from pydantic import BaseModel,Field
+from typing import Literal
 from app.config import APP_NAME
 from app.database import (
  init_db,list_jobs,stats,get_profile,save_profile,save_resume,list_resumes,get_resume,
@@ -17,25 +21,44 @@ from app.mailer import configured,send_digest,test_email_connection
 from app.llm import ai_configured,test_ai_connection
 from app.resume import extract_resume_text
 from app.agents import run_langgraph_match,generate_cover_letter,generate_recruiter_message,analyze_resume,interview_prep
+from app.gmail import (
+    create_authorization_url,complete_authorization,test_gmail_connection,
+    send_test_email,oauth_status,GmailUnavailable,
+)
+from app.llm import groq_status,GroqUnavailable
+
+
+class OAuthCallbackLogFilter(logging.Filter):
+    def filter(self,record):
+        if isinstance(record.args,tuple):
+            args=list(record.args)
+            for index,value in enumerate(args):
+                if isinstance(value,str) and "/api/integrations/gmail/callback" in value:
+                    args[index]="/api/integrations/gmail/callback"
+            record.args=tuple(args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
 
 class ProfileRequest(BaseModel):
-    name:str=""
-    email:str=""
-    phone:str=""
-    summary:str=""
-    skills:str=""
-    preferences:str=""
+    name:str=Field(default="",max_length=200)
+    email:str=Field(default="",max_length=320)
+    phone:str=Field(default="",max_length=50)
+    summary:str=Field(default="",max_length=5000)
+    skills:str=Field(default="",max_length=5000)
+    preferences:str=Field(default="",max_length=10000)
 
 
 class ApplicationRequest(BaseModel):
-    status:str="saved"
-    applied_at:str=""
-    follow_up_at:str=""
-    recruiter:str=""
+    status:Literal["saved","researched","applied","screening","interview","offer","rejected","withdrawn"]="saved"
+    applied_at:str=Field(default="",max_length=100)
+    follow_up_at:str=Field(default="",max_length=100)
+    recruiter:str=Field(default="",max_length=300)
     resume_id:int|None=None
-    cover_letter:str=""
-    notes:str=""
+    cover_letter:str=Field(default="",max_length=50000)
+    notes:str=Field(default="",max_length=10000)
 
 @asynccontextmanager
 async def lifespan(app):
@@ -58,7 +81,7 @@ async def get_stats(): return {**stats(),"email_configured":configured()}
 @app.post("/api/search")
 async def search(): return await search_jobs(False)
 @app.post("/api/email-digest")
-async def digest(): return send_digest()
+async def digest(): return await send_digest()
 @app.get("/health")
 async def health(): return {"status":"ok","app":APP_NAME}
 
@@ -73,7 +96,50 @@ async def ai_test(): return await test_ai_connection()
 
 
 @app.get("/api/email/test")
-async def email_test(): return test_email_connection()
+async def email_test(): return await test_email_connection()
+
+
+@app.get("/api/integrations/status")
+async def integrations_status():
+    return {"groq":groq_status(),"gmail":oauth_status(),"smtp":{"configured":configured()}}
+
+
+@app.post("/api/integrations/groq/test")
+async def integrations_groq_test():
+    return await test_ai_connection()
+
+
+@app.get("/api/integrations/gmail/connect")
+async def integrations_gmail_connect():
+    try:
+        return {"authorization_url":create_authorization_url()}
+    except GmailUnavailable as exc:
+        raise HTTPException(status_code=400,detail=str(exc)) from None
+
+
+@app.get("/api/integrations/gmail/callback",response_class=HTMLResponse)
+async def integrations_gmail_callback(request:Request,state:str="",code:str="",error:str=""):
+    if error:
+        return HTMLResponse("<h2>Gmail connection was not completed.</h2><p>Return to the dashboard and try Connect Gmail again.</p>",status_code=400)
+    if not state or not code:
+        return HTMLResponse("<h2>Gmail authorization response was incomplete.</h2>",status_code=400)
+    try:
+        complete_authorization(state,str(request.url))
+        return RedirectResponse("/?gmail_connected=1",status_code=303)
+    except GmailUnavailable as exc:
+        return HTMLResponse(f"<h2>Gmail connection failed</h2><p>{str(exc)}</p>",status_code=400)
+
+
+@app.post("/api/integrations/gmail/test")
+async def integrations_gmail_test():
+    return await test_gmail_connection()
+
+
+@app.post("/api/integrations/gmail/send-test")
+async def integrations_gmail_send_test(user_confirmed:str=Header(default="",alias="X-User-Confirmed")):
+    if user_confirmed.lower()!="true":
+        raise HTTPException(status_code=428,detail="Explicit user confirmation is required to send one test email.")
+    return await send_test_email()
 
 
 @app.get("/api/profile")
@@ -87,7 +153,9 @@ async def update_profile(data:ProfileRequest): return save_profile(data.model_du
 @app.post("/api/resume")
 async def upload_resume(file:UploadFile=File(...),name:str=""):
     try:
-        content=await file.read()
+        content=await file.read(10*1024*1024+1)
+        if len(content)>10*1024*1024:
+            return {"saved":False,"reason":"Resume exceeds the 10 MB limit"}
         text=extract_resume_text(file.filename or "resume",content)
         if not text:
             return {"saved":False,"reason":"No text could be extracted from the resume."}
@@ -96,6 +164,8 @@ async def upload_resume(file:UploadFile=File(...),name:str=""):
         return {"saved":True,"id":resume_id,"text_length":len(text),"analysis":analysis}
     except ValueError as exc:
         return {"saved":False,"reason":str(exc)}
+    except Exception:
+        return {"saved":False,"reason":"Resume parsing failed. Verify that the file is a valid PDF or DOCX."}
 
 
 @app.post("/api/resume/text")
@@ -104,6 +174,8 @@ async def save_resume_text(payload:dict):
     name=(payload.get("name") or "Pasted resume").strip()
     if not text:
         return {"saved":False,"reason":"Resume text is required."}
+    if len(text)>200000:
+        return {"saved":False,"reason":"Pasted resume text exceeds the 200 KB limit."}
     resume_id=save_resume(name,"pasted-text.txt",text,payload.get("skills",""))
     analysis=await analyze_resume(text)
     return {"saved":True,"id":resume_id,"text_length":len(text),"analysis":analysis}
@@ -159,7 +231,10 @@ async def cover_letter(job_id:int,resume_id:int|None=None):
     if not job:
         return {"error":"Job not found"}
     resume=get_resume(resume_id) if resume_id else None
-    content=await generate_cover_letter(job,(resume or {}).get("extracted_text",""),get_profile())
+    try:
+        content=await generate_cover_letter(job,(resume or {}).get("extracted_text",""),get_profile())
+    except GroqUnavailable as exc:
+        raise HTTPException(status_code=503,detail=str(exc)) from None
     document_id=save_document(job_id,"cover_letter","Cover letter",content)
     add_notification("document","Cover letter generated",f"A cover letter was generated for {job['title']}.")
     return {"id":document_id,"content":content}
@@ -171,7 +246,10 @@ async def recruiter_message(job_id:int,resume_id:int|None=None):
     if not job:
         return {"error":"Job not found"}
     resume=get_resume(resume_id) if resume_id else None
-    content=await generate_recruiter_message(job,(resume or {}).get("extracted_text",""),get_profile())
+    try:
+        content=await generate_recruiter_message(job,(resume or {}).get("extracted_text",""),get_profile())
+    except GroqUnavailable as exc:
+        raise HTTPException(status_code=503,detail=str(exc)) from None
     document_id=save_document(job_id,"recruiter_message","Recruiter message",content)
     return {"id":document_id,"content":content}
 
@@ -191,7 +269,10 @@ async def interview_prep_endpoint(job_id:int,resume_id:int|None=None):
     if not job:
         return {"error":"Job not found"}
     resume=get_resume(resume_id) if resume_id else None
-    content=await interview_prep(job,(resume or {}).get("extracted_text",""))
+    try:
+        content=await interview_prep(job,(resume or {}).get("extracted_text",""))
+    except GroqUnavailable as exc:
+        raise HTTPException(status_code=503,detail=str(exc)) from None
     document_id=save_document(job_id,"interview_prep","Interview preparation",str(content))
     return {"id":document_id,"content":content}
 

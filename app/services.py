@@ -29,7 +29,7 @@ async def search_jobs(send_email=False):
         score,reasons=score_job(j)
         save_job({**j,"match_score":score,"match_reasons":"; ".join(reasons),"first_seen_at":now})
         saved+=1
-    mail=send_digest() if send_email else {"sent":False,"reason":"Email not requested"}
+    mail=await send_digest() if send_email else {"sent":False,"reason":"Email not requested"}
     finished=datetime.now(timezone.utc).isoformat()
     finish_search_run(run_id,finished,len(jobs),saved,"; ".join(errors) if errors else "")
     if saved:

@@ -25,5 +25,14 @@ ADZUNA_APP_ID=os.getenv("ADZUNA_APP_ID","")
 ADZUNA_APP_KEY=os.getenv("ADZUNA_APP_KEY","")
 CAREER_PAGE_URLS=os.getenv("CAREER_PAGE_URLS","")
 RSS_FEED_URLS=os.getenv("RSS_FEED_URLS","")
-GROQ_API_KEY=os.getenv("GROQ_API_KEY","")
-GROQ_MODEL=os.getenv("GROQ_MODEL","llama-3.3-70b-versatile")
+GROQ_API_KEY=os.getenv("GROQ_API_KEY","").strip()
+if GROQ_API_KEY.lower().startswith("your_"):
+    GROQ_API_KEY=""
+GROQ_MODEL=os.getenv("GROQ_MODEL","").strip()
+if not GROQ_MODEL or GROQ_MODEL.lower().startswith("your_"):
+    GROQ_MODEL="llama-3.3-70b-versatile"
+GOOGLE_CLIENT_SECRETS_FILE=os.getenv("GOOGLE_CLIENT_SECRETS_FILE","credentials.json")
+GOOGLE_TOKEN_FILE=os.getenv("GOOGLE_TOKEN_FILE","token.json")
+GMAIL_SENDER_EMAIL=os.getenv("GMAIL_SENDER_EMAIL","")
+GMAIL_RECIPIENT_EMAIL=os.getenv("GMAIL_RECIPIENT_EMAIL","")
+GMAIL_REDIRECT_URI=os.getenv("GMAIL_REDIRECT_URI","http://127.0.0.1:8000/api/integrations/gmail/callback")

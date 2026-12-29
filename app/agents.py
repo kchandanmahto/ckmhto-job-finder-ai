@@ -1,5 +1,4 @@
-import json
-from app.llm import groq_json,groq_text
+from app.llm import groq_json,groq_text,GroqUnavailable
 from app.matcher import score_job
 
 
@@ -28,7 +27,8 @@ Blend evidence from role, skills, experience, location, and work mode. Penalize 
         score=max(0,min(100,int(result.get("score",deterministic_score))))
         reasons=result.get("reasons",reasons)
         if not isinstance(reasons,list):
-            reasons=reasons
+            reasons=[str(reasons)]
+        reasons=[str(reason) for reason in reasons]
         return {"score":score,"reasons":reasons,"source":"groq","summary":result.get("summary","")}
     except Exception:
         return {"score":deterministic_score,"reasons":reasons,"source":"deterministic","summary":"Groq unavailable; deterministic matching was used."}
@@ -47,11 +47,7 @@ Title: {job.get('title','')}
 Company: {job.get('company','')}
 Location: {job.get('location','')}
 Description: {(job.get('description') or '')[:12000]}"""
-    try:
-        return await groq_text(prompt)
-    except Exception:
-        name=(profile or {}).get("name","") or "Candidate"
-        return f"""Dear Hiring Team,\n\nI am interested in the {job.get('title','role')} position at {job.get('company','your organization')}. My experience includes the skills and technologies described in my resume, and I would appreciate the opportunity to discuss how I can contribute to your team.\n\nThank you for your consideration.\n\n{name}"""
+    return await groq_text(prompt)
 
 
 async def generate_recruiter_message(job,resume_text,profile=None):
@@ -63,10 +59,7 @@ Resume: {resume_text[:8000]}
 Job title: {job.get('title','')}
 Company: {job.get('company','')}
 Description: {(job.get('description') or '')[:8000]}"""
-    try:
-        return await groq_text(prompt)
-    except Exception:
-        return f"Hello, I am interested in the {job.get('title','role')} role at {job.get('company','your company')}. I would be glad to share how my experience aligns with the role."
+    return await groq_text(prompt)
 
 
 async def analyze_resume(resume_text,job=None):
@@ -89,10 +82,13 @@ Resume:
 
 {job_context}"""
     try:
-        return await groq_json(prompt)
-    except Exception:
+        result=await groq_json(prompt)
+        result["source"]="groq"
+        result["ai_available"]=True
+        return result
+    except GroqUnavailable:
         skills=[x for x in ["Python","FastAPI","LangGraph","LangChain","RAG","React","PostgreSQL","Docker","AI","Agentic AI"] if x.lower() in resume_text.lower()]
-        return {"summary":"Deterministic resume summary.","skills":skills,"strengths":[],"gaps":[],"recommendations":["Add measurable achievements.","Tailor the summary to the target role."],"ats_keywords":skills}
+        return {"summary":"","skills":skills,"strengths":[],"gaps":[],"recommendations":[],"ats_keywords":skills,"source":"deterministic","ai_available":False,"message":"AI analysis unavailable; extracted keyword matches only."}
 
 
 async def interview_prep(job,resume_text):
@@ -106,11 +102,7 @@ Return JSON with exactly these keys:
 Resume: {resume_text[:8000]}
 Job title: {job.get('title','')}
 Description: {(job.get('description') or '')[:12000]}"""
-    try:
-        return await groq_json(prompt)
-    except Exception:
-        title=job.get("title","the role")
-        return {"questions":[f"Why are you interested in {title}?","Describe a project that demonstrates your strongest relevant skill.","Tell me about a difficult technical problem you solved."],"talking_points":[],"technical_topics":[],"preparation_plan":["Review the job description.","Prepare three project stories.","Practice technical fundamentals."]}
+    return await groq_json(prompt)
 
 
 async def run_langgraph_match(job,resume_text=""):

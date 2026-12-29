@@ -3,7 +3,7 @@
 Personal job-search MVP: collect public listings, score them against your preferences, save to SQLite, and send a daily email digest.
 
 ## Stack
-Python 3.11/3.12, FastAPI, SQLite, APScheduler, HTTPX, SMTP email.
+Python 3.11/3.12, FastAPI, SQLite, APScheduler, HTTPX, LangGraph, Groq, and Gmail API OAuth 2.0. Existing SMTP support remains a legacy fallback.
 
 ## Windows setup
 ```powershell
@@ -12,7 +12,7 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements.txt
 copy .env.example .env
 ```
-Edit `.env` and set `EMAIL_TO`, `EMAIL_FROM`, `SMTP_USERNAME`, and `SMTP_PASSWORD`. For Gmail, use a Google App Password (not your normal password). Never commit `.env`.
+Edit `.env` and configure the Groq and Gmail values described below. Never commit `.env`, `credentials.json`, or `token.json`.
 
 Run:
 ```powershell
@@ -28,28 +28,45 @@ The app must remain running for its in-process scheduler to execute. For dependa
 Arbeitnow and Remotive public job feeds. Optional Adzuna India integration requires API credentials. API coverage and terms can change. Listings may be stale or unsuitable; verify every opportunity on the employer's original page.
 
 ## Matching
-Transparent rule-based score: role relevance (35), skill overlap (35), location/remote (20), entry-level signals (10), seniority penalty (-25). This MVP does not claim to use an LLM yet.
+Transparent rule-based score is used as a fallback. When configured, Groq provides semantic matching and career-document generation through LangGraph workflows.
 
 ## Endpoints
-`GET /health`, `GET /api/stats`, `GET /api/jobs`, `POST /api/search`, `POST /api/email-digest`.
+`GET /health`, `GET /api/stats`, `GET /api/jobs`, `POST /api/search`, `POST /api/email-digest`, and the integration routes under `/api/integrations`.
 
 ## Safety
 No automatic applications. No login/CAPTCHA bypass or restricted scraping. Keep secrets in `.env`.
 
 ## Groq setup
-1. Create a Groq API key in the Groq console.
-2. Add `GROQ_API_KEY=<your-new-key>` to the local `.env` file.
-3. Set `GROQ_MODEL` to a model currently available to the account, or leave it at the default.
-4. Use **AI: test** in the dashboard to verify the connection without sending candidate data.
+1. Open [Groq Console API Keys](https://console.groq.com/keys) and create a key.
+2. Add `GROQ_API_KEY=<your-key>` to the local `.env` file. Do not paste the key into chat or source files.
+3. Set `GROQ_MODEL` to a supported model. The default `llama-3.3-70b-versatile` is listed in the [Groq supported models](https://console.groq.com/docs/models).
+4. Start the app and use **Test Groq Connection** in the dashboard. This performs a real, small chat completion.
 
 If a key was shared in chat, logs, screenshots, or source control, revoke it and create a replacement.
 
-## Gmail setup
-1. Enable two-factor authentication on the Gmail account.
-2. Create a Google App Password for Mail.
-3. Set `SMTP_USERNAME` and `EMAIL_FROM` to the Gmail address.
-4. Set `SMTP_PASSWORD` to the App Password in `.env`.
-5. Use **Email: test** to authenticate. It does not send an email.
+## Gmail API OAuth setup
+1. Open [Google Cloud Console](https://console.cloud.google.com/), create/select a project, and enable **Gmail API**.
+2. Configure Google Auth Platform consent-screen branding and audience. For an external testing app, add the account you will authorize as a test user.
+3. In Data Access, add only `https://www.googleapis.com/auth/gmail.send`. Do not add inbox-read scopes.
+4. Create an OAuth Client ID of type **Web application**.
+5. Add this authorized redirect URI (must match `.env`):
+   `http://127.0.0.1:8000/api/integrations/gmail/callback`
+6. Download the OAuth client JSON and place it at the project root as `credentials.json`. The file is ignored by Git.
+7. Set the following in your local `.env`:
+   ```dotenv
+   GOOGLE_CLIENT_SECRETS_FILE=credentials.json
+   GOOGLE_TOKEN_FILE=token.json
+   GMAIL_SENDER_EMAIL=your_gmail_address@gmail.com
+   GMAIL_RECIPIENT_EMAIL=your_gmail_address@gmail.com
+   GMAIL_REDIRECT_URI=http://127.0.0.1:8000/api/integrations/gmail/callback
+   ```
+8. Start the app on `127.0.0.1:8000`, click **Connect Gmail**, and complete Google's consent screen in the browser. The send-only OAuth token is stored locally in the ignored `token.json`.
+9. Click **Test Gmail Connection** to validate the local OAuth token and create the Gmail API client. This does not send email or read the inbox.
+10. Only when you intentionally want a real message, click **Send One Test Email** and confirm the prompt. The app sends one message to `GMAIL_RECIPIENT_EMAIL` and reports the Gmail message ID.
+
+If authorization expires or is revoked, remove the local `token.json`, restart the app, and click **Connect Gmail** again. Revoke the app at [Google Account third-party connections](https://myaccount.google.com/permissions).
+
+The previous SMTP configuration and sending code remain available as a legacy fallback if Gmail OAuth is not configured.
 
 ## Resume formats
 PDF, DOCX, TXT, and Markdown resumes are supported. Uploaded resume text is extracted locally before any optional Groq analysis.

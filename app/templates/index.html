@@ -16,6 +16,7 @@
 </header>
 <nav class="tabs" aria-label="Main navigation">
   <button class="tab active" data-tab="jobs">Opportunities</button>
+  <button class="tab" data-tab="saved">Saved jobs</button>
   <button class="tab" data-tab="profile">Profile</button>
   <button class="tab" data-tab="resume">Resumes</button>
   <button class="tab" data-tab="applications">Applications</button>
@@ -36,6 +37,30 @@
       </div>
       <aside><span>AI + CAREER</span><h2>Better matches.<br>Less manual searching.</h2><small>Groq · LangGraph · SQLite</small></aside>
     </div>
+    <section class="integration-panel">
+      <div class="integration-heading"><div><p class="eyebrow">INTEGRATIONS</p><h2>Connection status</h2></div></div>
+      <div class="two-col">
+        <article class="card">
+          <h3>Groq</h3>
+          <p id="groqIntegrationStatus">Loading configuration…</p>
+          <p id="groqLastTest" class="muted"></p>
+          <button id="testGroq">Test Groq Connection</button>
+          <p id="groqMessage" class="integration-message" aria-live="polite"></p>
+        </article>
+        <article class="card">
+          <h3>Gmail API</h3>
+          <p id="gmailIntegrationStatus">Loading configuration…</p>
+          <p id="gmailSender" class="muted"></p>
+          <p id="gmailLastTest" class="muted"></p>
+          <div class="actions">
+            <button id="connectGmail">Connect Gmail</button>
+            <button id="testGmail" class="secondary">Test Gmail Connection</button>
+            <button id="sendTestEmail" class="secondary">Send One Test Email</button>
+          </div>
+          <p id="gmailMessage" class="integration-message" aria-live="polite"></p>
+        </article>
+      </div>
+    </section>
     <section class="stats">
       <article><small>Jobs collected</small><b id="total">—</b></article>
       <article><small>Strong matches (75+)</small><b id="strong">—</b></article>
@@ -51,6 +76,11 @@
       </label>
     </section>
     <section id="jobs"><p class="empty">Click Search jobs now to collect opportunities.</p></section>
+  </section>
+
+  <section id="savedPanel" class="panel">
+    <h2>Saved jobs</h2>
+    <div id="savedJobs"></div>
   </section>
 
   <section id="profilePanel" class="panel">

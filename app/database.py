@@ -118,8 +118,12 @@ def list_saved_jobs(limit=100):
 
 def upsert_application(job_id,data):
     now=datetime_now()
+    status=data.get("status","saved")
+    applied_at=data.get("applied_at") or None
+    if status=="applied" and not applied_at:
+        applied_at=now
     fields={
-        "job_id":job_id,"status":data.get("status","saved"),"applied_at":data.get("applied_at"),
+        "job_id":job_id,"status":status,"applied_at":applied_at,
         "follow_up_at":data.get("follow_up_at"),"recruiter":data.get("recruiter",""),
         "resume_id":data.get("resume_id"),"cover_letter":data.get("cover_letter",""),
         "notes":data.get("notes",""),"updated_at":now,
