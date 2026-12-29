@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CKMHTO Job Finder AI</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>CK</b><span>CKMHTO<small>JOB FINDER AI</small></span></div>
+  <div class="connection-row">
+    <button class="status" id="aiStatus">AI: checking</button>
+    <button class="status" id="emailStatus">Email: checking</button>
+  </div>
+</header>
+<nav class="tabs" aria-label="Main navigation">
+  <button class="tab active" data-tab="jobs">Opportunities</button>
+  <button class="tab" data-tab="profile">Profile</button>
+  <button class="tab" data-tab="resume">Resumes</button>
+  <button class="tab" data-tab="applications">Applications</button>
+  <button class="tab" data-tab="documents">Documents</button>
+  <button class="tab" data-tab="analytics">History</button>
+  <button class="tab" data-tab="notifications">Notifications</button>
+</nav>
+<main>
+  <section id="jobsPanel" class="panel active">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">YOUR PERSONAL JOB SEARCH AGENT</p>
+        <h1>Find the right role.<br><em>Focus on building.</em></h1>
+        <p class="muted">Discover, rank, verify, save, and track your next opportunity.</p>
+        <button id="search">Search jobs now</button>
+        <button class="secondary" id="email">Send email digest</button>
+        <p id="notice" class="muted">Daily search: 8:00 AM India time.</p>
+      </div>
+      <aside><span>AI + CAREER</span><h2>Better matches.<br>Less manual searching.</h2><small>Groq · LangGraph · SQLite</small></aside>
+    </div>
+    <section class="stats">
+      <article><small>Jobs collected</small><b id="total">—</b></article>
+      <article><small>Strong matches (75+)</small><b id="strong">—</b></article>
+      <article><small>Emails sent</small><b id="emailed">—</b></article>
+    </section>
+    <section class="toolbar">
+      <div><p class="eyebrow">OPPORTUNITY FEED</p><h2>Matched jobs</h2></div>
+      <label>Minimum score
+        <select id="score">
+          <option value="0">All</option><option value="45">45+</option><option value="60">60+</option>
+          <option value="75">75+</option><option value="90">90+</option>
+        </select>
+      </label>
+    </section>
+    <section id="jobs"><p class="empty">Click Search jobs now to collect opportunities.</p></section>
+  </section>
+
+  <section id="profilePanel" class="panel">
+    <h2>Career profile</h2>
+    <form id="profileForm" class="form-grid">
+      <label>Name<input name="name"></label>
+      <label>Email<input name="email" type="email"></label>
+      <label>Phone<input name="phone"></label>
+      <label class="wide">Career summary<textarea name="summary" rows="4"></textarea></label>
+      <label class="wide">Skills (comma separated)<textarea name="skills" rows="3"></textarea></label>
+      <label class="wide">Preferences JSON or plain text<textarea name="preferences" rows="3"></textarea></label>
+      <button type="submit" class="wide">Save profile</button>
+    </form>
+  </section>
+
+  <section id="resumePanel" class="panel">
+    <h2>Resume workspace</h2>
+    <div class="two-col">
+      <form id="resumeUpload" class="card">
+        <h3>Upload PDF or DOCX</h3>
+        <input type="text" name="name" placeholder="Resume name">
+        <input type="file" name="file" accept=".pdf,.docx,.txt,.md">
+        <button type="submit">Upload and analyze</button>
+      </form>
+      <form id="resumeText" class="card">
+        <h3>Paste resume</h3>
+        <input type="text" name="name" placeholder="Resume name">
+        <textarea name="text" rows="8" placeholder="Paste resume text"></textarea>
+        <button type="submit">Save and analyze</button>
+      </form>
+    </div>
+    <div id="resumeNotice"></div>
+    <div id="resumes"></div>
+  </section>
+
+  <section id="applicationsPanel" class="panel">
+    <div class="toolbar"><h2>Application tracker</h2><button id="refreshApplications" class="secondary">Refresh</button></div>
+    <div id="applications"></div>
+  </section>
+
+  <section id="documentsPanel" class="panel">
+    <h2>Document library</h2>
+    <div id="documents"></div>
+  </section>
+
+  <section id="analyticsPanel" class="panel">
+    <h2>Search history</h2>
+    <div id="history"></div>
+  </section>
+
+  <section id="notificationsPanel" class="panel">
+    <h2>Notifications</h2>
+    <div id="notifications"></div>
+  </section>
+</main>
+<dialog id="jobDialog"><div id="jobDialogBody"></div><button id="closeDialog" class="secondary">Close</button></dialog>
+<footer>CKMHTO.AI · Verify every role on the employer's original page.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
