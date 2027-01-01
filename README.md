@@ -92,60 +92,58 @@ docker run --rm -p 8000:8000 --env-file .env -v "${PWD}/data:/app/data" ckmhto-j
 
 
 
-
 # CKMHTO Job Finder AI
 
-**AI-powered job discovery, intelligent matching, and automated email notifications.**
+**AI-Powered Job Discovery and Matching System**
 
-CKMHTO Job Finder AI is a personal job-search application that collects public job listings, evaluates them against career preferences, stores matching opportunities in SQLite, and delivers daily job digests through Gmail.
+CKMHTO Job Finder AI is a personal job-search application that collects public job listings, evaluates opportunities against career preferences, stores results in SQLite, and delivers daily job digests through Gmail.
 
-The system combines rule-based matching with optional LLM-powered analysis using Groq and LangGraph.
+The application combines rule-based matching with optional LLM-powered analysis using Groq and LangGraph.
 
 ## Core Features
 
-- **Job Aggregation:** Collects listings from Arbeitnow and Remotive public feeds.
-- **Job Matching:** Scores opportunities against candidate preferences.
-- **AI Integration:** Optional semantic matching and career-document generation using Groq and LangGraph.
-- **Resume Processing:** Supports PDF, DOCX, TXT, and Markdown files.
-- **Persistent Storage:** Stores job listings and related data in SQLite.
-- **Scheduled Search:** Runs automated daily searches using APScheduler.
+- **Job Aggregation:** Collects listings from public job feeds.
+- **Job Matching:** Evaluates opportunities against candidate preferences.
+- **AI Integration:** Supports optional semantic matching and career-document generation.
+- **Resume Processing:** Supports PDF, DOCX, TXT, and Markdown formats.
+- **Data Storage:** Stores job listings in SQLite.
+- **Scheduled Search:** Automates daily job searches using APScheduler.
 - **Email Notifications:** Sends job digests through Gmail API OAuth 2.0.
-- **REST API:** Exposes endpoints for job search, retrieval, statistics, and integrations.
-- **Docker Support:** Provides container-based application execution.
-
+- **REST API:** Provides endpoints for job search, retrieval, statistics, and integrations.
+- **Docker Support:** Supports containerised execution.
 
 ## System Architecture
 
 ```text
-                  PUBLIC JOB SOURCES
-                 /                  \
-           Arbeitnow              Remotive
-                 \                  /
-                  Job Collection
-                        |
-                        v
-                  Job Processing
-                        |
-                        v
-                   Match Engine
-                  /            \
-             Rule-Based       Groq LLM
-                  \            /
-                   Match Score
-                        |
-                        v
-                  SQLite Database
-                        |
-                 +------+------+
-                 |             |
-                 v             v
-              FastAPI      Scheduler
-                 |             |
-                 v             v
-             Job API       Email Digest
-                               |
-                               v
-                           Gmail API
+           PUBLIC JOB SOURCES
+             /           \
+        Arbeitnow       Remotive
+             \           /
+              Job Collection
+                    |
+                    v
+              Job Processing
+                    |
+                    v
+                Match Engine
+               /           \
+          Rule-Based      Groq LLM
+               \           /
+                Match Score
+                    |
+                    v
+              SQLite Database
+                    |
+             +------+------+
+             |             |
+             v             v
+           FastAPI     Scheduler
+             |             |
+             v             v
+          Job API      Email Digest
+                           |
+                           v
+                       Gmail API
 ```
 
 ## Installation
@@ -155,49 +153,45 @@ The system combines rule-based matching with optional LLM-powered analysis using
 - Windows 10/11
 - Python 3.11 or 3.12
 - Git
-- Optional: Docker Desktop
+- Docker Desktop (optional)
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```powershell
 git clone https://github.com/kchandanmahto/ckmhto-job-finder-ai.git
 cd ckmhto-job-finder-ai
 ```
 
-### 2. Create a virtual environment
+### 2. Create a Virtual Environment
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\activate
 ```
 
-### 3. Install dependencies
+### 3. Install Dependencies
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### 4. Configure Environment Variables
 
 ```powershell
 copy .env.example .env
 ```
 
-Configure the required values in `.env`.
+Configure the required credentials in `.env`.
 
-### 5. Start the application
+### 5. Run the Application
 
 ```powershell
 uvicorn app.main:app --reload
 ```
 
-Application URL:
+**Application:** http://127.0.0.1:8000
 
-`http://127.0.0.1:8000`
-
-API documentation:
-
-`http://127.0.0.1:8000/docs`
+**API Documentation:** http://127.0.0.1:8000/docs
 
 ## Environment Configuration
 
@@ -205,33 +199,33 @@ API documentation:
 
 Create an API key from [Groq Console](https://console.groq.com/keys).
 
-Configure:
+Add the following configuration to `.env`:
 
 ```dotenv
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=llama-3.3-70b-versatile
 ```
 
-Use **Test Groq Connection** in the dashboard to validate the integration.
+Use **Test Groq Connection** in the dashboard to verify the integration.
 
 ### Gmail API Integration
 
-The application uses OAuth 2.0 with the Gmail send-only permission.
+The application uses Gmail API OAuth 2.0 with send-only permissions.
 
 **Setup:**
 
 1. Create a project in [Google Cloud Console](https://console.cloud.google.com/).
-2. Enable Gmail API.
+2. Enable the Gmail API.
 3. Configure the OAuth consent screen.
-4. Add your account as a test user if required.
-5. Create a Web Application OAuth Client ID.
-6. Configure the authorised redirect URI:
+4. Add your account as a test user, if required.
+5. Create an OAuth Client ID with the **Web application** type.
+6. Add the following authorised redirect URI:
 
 ```text
 http://127.0.0.1:8000/api/integrations/gmail/callback
 ```
 
-7. Download the OAuth client credentials as `credentials.json` in the project root.
+7. Download the OAuth credentials and save them as `credentials.json` in the project root.
 
 Configure `.env`:
 
@@ -245,13 +239,13 @@ GMAIL_RECIPIENT_EMAIL=your_email@gmail.com
 GMAIL_REDIRECT_URI=http://127.0.0.1:8000/api/integrations/gmail/callback
 ```
 
-**Authorisation workflow:**
+**Authorisation:**
 
 1. Start the application.
 2. Select **Connect Gmail**.
 3. Complete Google's OAuth consent process.
 4. Select **Test Gmail Connection**.
-5. Use **Send One Test Email** only when you intentionally want to send a real message and confirm the prompt.
+5. Select **Send One Test Email** only when you intend to send a real test message and confirm the prompt.
 
 Required OAuth scope:
 
@@ -261,18 +255,18 @@ https://www.googleapis.com/auth/gmail.send
 
 The application does not request inbox-reading permissions.
 
-SMTP remains available as a legacy fallback when Gmail OAuth is not configured.
+SMTP is retained as a legacy fallback when Gmail OAuth is not configured.
 
 ## API Reference
 
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Health check |
 | GET | `/api/stats` | Job statistics |
 | GET | `/api/jobs` | Retrieve stored jobs |
 | POST | `/api/search` | Trigger job search |
 | POST | `/api/email-digest` | Trigger email digest |
-| Various | `/api/integrations/*` | Integration operations |
+| Various | `/api/integrations/*` | Integration endpoints |
 
 ## Job Sources
 
@@ -280,47 +274,41 @@ SMTP remains available as a legacy fallback when Gmail OAuth is not configured.
 |---|---|
 | Arbeitnow | Public job feed |
 | Remotive | Public job feed |
-| Adzuna India | Optional; requires API credentials |
-| Career pages | Configurable URLs |
-| RSS feeds | Configurable URLs |
+| Adzuna India | Optional API integration |
 
-Optional configuration:
+Additional career-page and RSS feed URLs can be configured through `.env`:
 
 ```dotenv
 CAREER_PAGE_URLS=
 RSS_FEED_URLS=
 ```
 
-Multiple URLs can be supplied as comma-separated values.
+Multiple URLs can be provided as comma-separated values.
 
-Job feed availability and API terms may change. Verify every opportunity on the employer's official career page.
+Verify job listings on the employer's official career page before applying.
 
 ## Automated Scheduling
 
-Default daily search schedule:
+The default daily search schedule is **08:00 AM (Asia/Kolkata)**.
 
-```text
-08:00 AM — Asia/Kolkata
-```
-
-Configuration:
+Configure the schedule in `.env`:
 
 ```dotenv
 DAILY_SEARCH_HOUR=8
 DAILY_SEARCH_MINUTE=0
 ```
 
-The in-process scheduler requires the application to remain running. For reliable scheduled execution, use an always-on deployment or an external scheduler.
+The application must remain running for the in-process scheduler to execute.
 
 ## Database Backup
 
-Run the included PowerShell script:
+Run the PowerShell backup script:
 
 ```powershell
 .\backup_data.ps1
 ```
 
-Database backups are written to:
+Backups are saved in:
 
 ```text
 backups/jobs-<timestamp>.db
@@ -334,34 +322,25 @@ Build the image:
 docker build -t ckmhto-job-finder .
 ```
 
-Run the application:
+Run the container:
 
 ```powershell
 docker run --rm -p 8000:8000 --env-file .env -v "${PWD}/data:/app/data" ckmhto-job-finder
 ```
 
-Open:
-
-`http://127.0.0.1:8000`
+**Application:** http://127.0.0.1:8000
 
 ## Security
 
-- Keep API keys and OAuth credentials outside source control.
+- Keep API keys and OAuth credentials private.
 - Never commit `.env`, `credentials.json`, or `token.json`.
 - Use environment variables for sensitive configuration.
 - Gmail integration uses send-only OAuth permissions.
-- No automatic job applications are performed.
+- The application does not perform automatic job applications.
 - No login or CAPTCHA bypass is implemented.
-- Verify job listings through official employer channels.
-
-## License
-
-Add the appropriate repository license before distributing or reusing this project.
 
 ---
 
 **CKMHTO.AI**
 
-Personal AI-powered job discovery and matching system.
-
-Built with Python, FastAPI, LangGraph, Groq, and SQLite.
+*Built with Python, FastAPI, LangGraph, Groq, and SQLite.*
