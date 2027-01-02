@@ -296,3 +296,17 @@ async def notifications(limit:int=50):
 async def notification_read(notification_id:int):
     mark_notification_read(notification_id)
     return {"read":True}
+
+
+@app.get("/api/health/details")
+async def detailed_health():
+    return {
+        "status": "healthy",
+        "application": APP_NAME,
+        "version": "1.0.0",
+        "services": {
+            "database": "configured",
+            "scheduler": "running",
+            "api": "operational"
+        }
+    }
